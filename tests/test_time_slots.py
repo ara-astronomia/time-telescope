@@ -3,6 +3,7 @@ measurable instead of assumed — two research programs can share a night,
 not the same instant on the same instrument.
 """
 
+from calendar import monthrange
 from datetime import date, datetime, time, timedelta
 
 import pytest
@@ -17,15 +18,15 @@ def submit_slot(client, research_program_id, start, end):
     )
 
 
-def next_autumn_clock_change() -> tuple[str, str]:
-    """Start/end around the next autumn clock change, always in the future:
-    on the last Sunday of October clocks fall back from 03:00 to 02:00, so
-    02:30 local happens twice that night."""
+def next_clock_change(month: int) -> tuple[str, str]:
+    """Start/end around the next clock change, always in the future: on the
+    last Sunday of `month` (3 = spring, 10 = autumn) 02:30 local never
+    happens or happens twice, depending on the direction of the change."""
     from config import now_at_observatory
 
     year = now_at_observatory().year
     while True:
-        day = date(year, 10, 31)
+        day = date(year, month, monthrange(year, month)[1])
         while day.weekday() != 6:
             day -= timedelta(days=1)
         start = datetime.combine(day, time(2, 30))
@@ -147,7 +148,8 @@ def test_timezone_offset_is_rejected(client, research_program):
 def test_a_nonexistent_local_instant_is_rejected(client, research_program):
     """The last Sunday of March, clocks jump from 02:00 to 03:00 CEST:
     02:30 local never happens at the observatory that year."""
-    res = submit_slot(client, research_program["id"], "2027-03-28T02:30:00", "2027-03-28T04:30:00")
+    start, end = next_clock_change(3)
+    res = submit_slot(client, research_program["id"], start, end)
 
     assert res.status_code == 422
     assert res.json()["detail"][0]["loc"] == ["body", "start"]
@@ -157,7 +159,7 @@ def test_an_ambiguous_local_instant_is_accepted(client, research_program):
     """The last Sunday of October, clocks fall back from 03:00 to 02:00:
     02:30 local happens twice that night, once as CEST and once as CET.
     Accepted anyway, resolved to its first (CEST) occurrence."""
-    start, end = next_autumn_clock_change()
+    start, end = next_clock_change(10)
     res = submit_slot(client, research_program["id"], start, end)
 
     assert res.status_code == 201
