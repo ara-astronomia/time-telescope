@@ -78,7 +78,7 @@ jobs:
 
     steps:
       - name: Remove build-docker label
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             try {
