@@ -1,4 +1,4 @@
-FROM python:3.14-slim AS base
+FROM python:3.15-slim AS base
 
 # uv as installer: same versions as the lockfile, no resolution at build time
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
